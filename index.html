@@ -66,12 +66,14 @@
 
     <!-- タイトル -->
     <section id="screen-title" class="screen">
+      <div class="home-language">
+        <label class="language-label" for="language" data-i18n="language">言語</label>
+        <select id="language" class="name-input"></select>
+      </div>
       <div class="title-wrap">
         <h1 class="logo" data-i18n="gameName">パリパリ</h1>
         <p class="tagline" data-i18n="tagline">来た方向と<b>反対</b>を、ちょうどで弾け。</p>
         <div class="best"><span data-i18n="best">自己ベスト</span> <span id="title-best">0</span></div>
-        <label class="language-label" for="language" data-i18n="language">言語</label>
-        <select id="language" class="name-input"></select>
         <label class="name-label" for="player-name" data-i18n="optionalName">名前（任意）</label>
         <input id="player-name" class="name-input" type="text" autocomplete="nickname" placeholder="空欄でも遊べます" data-i18n-placeholder="namePlaceholder" aria-describedby="name-help">
         <p id="name-help" class="name-help" data-i18n="nameHelp">名前を入力すると、名前と記録がランキングに公開されます。空欄でも遊べます。</p>
