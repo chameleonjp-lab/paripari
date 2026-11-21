@@ -94,6 +94,25 @@ try {
   const url = `http://127.0.0.1:${server.address().port}/index.html`;
   await page.goto(url);
   await page.waitForFunction(() => window.PariPari);
+  for (const viewport of [{ width: 393, height: 852 }, { width: 320, height: 568 }, { width: 852, height: 393 }]) {
+    await page.setViewportSize(viewport);
+    const placement = await page.evaluate(() => {
+      const screen = document.querySelector("#screen-title");
+      const css = getComputedStyle(screen);
+      const screenBox = screen.getBoundingClientRect();
+      const label = document.querySelector('label[for="language"]').getBoundingClientRect();
+      const picker = document.querySelector("#language").getBoundingClientRect();
+      const card = document.querySelector(".title-wrap").getBoundingClientRect();
+      return Math.abs(label.left - (screenBox.left + parseFloat(css.paddingLeft))) <= 1 &&
+        Math.abs(picker.top - (screenBox.top + parseFloat(css.paddingTop))) <= 1 &&
+        picker.left >= label.right && picker.right <= screenBox.right - parseFloat(css.paddingRight) + 1 &&
+        picker.height >= 44 && picker.bottom <= card.top &&
+        document.documentElement.scrollWidth <= innerWidth;
+    });
+    assert.equal(placement, true, `home language selector stays upper-left without clipping: ${viewport.width}`);
+    assert.equal(await page.locator("#language option").count(), 15);
+  }
+  await page.setViewportSize({ width: 393, height: 852 });
   assert.equal(await page.locator("#screen-title #player-name").count(), 1);
   await page.fill("#player-name", "   ");
   await page.click("#btn-home-share");
