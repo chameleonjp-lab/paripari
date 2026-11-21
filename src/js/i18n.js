@@ -54,14 +54,16 @@ const messages = new Map();
 export function languageFromTag(tag) {
   if (typeof tag !== "string") return null;
   const normalized = tag.trim().replaceAll("_", "-").toLowerCase();
-  if (normalized === "zh" || normalized.startsWith("zh-")) {
-    if (normalized.split("-").includes("hans")) return "zh-Hans";
-    if (
-      normalized.split("-").includes("hant") ||
-      /-(tw|hk|mo)(-|$)/.test(normalized)
-    )
-      return "zh-Hant";
-    return "zh-Hans";
+  const [base, ...subtags] = normalized.split("-");
+  if (base === "zh") {
+    let traditionalRegion = false;
+    for (const subtag of subtags) {
+      if (subtag.length === 1) break;
+      if (subtag === "hans") return "zh-Hans";
+      if (subtag === "hant") return "zh-Hant";
+      if (["tw", "hk", "mo"].includes(subtag)) traditionalRegion = true;
+    }
+    return traditionalRegion ? "zh-Hant" : "zh-Hans";
   }
   if (normalized === "pt" || normalized.startsWith("pt-")) return "pt-BR";
   return (
@@ -77,7 +79,7 @@ export function chooseLanguage(saved, browserLanguages = []) {
     const code = languageFromTag(tag);
     if (code) return code;
   }
-  return "en";
+  return browserLanguages.some(tag => typeof tag === "string" && tag.trim()) ? "en" : "ja";
 }
 export function getLanguage() {
   return language;
@@ -157,7 +159,8 @@ export function initLanguage(root = globalThis.document) {
     selector.append(option);
   }
   selector.addEventListener("change", () => setLanguage(selector.value));
-  setLanguage(chooseLanguage(saved, globalThis.navigator?.languages ?? []), {
+  const browser = globalThis.navigator;
+  setLanguage(chooseLanguage(saved, [...(browser?.languages ?? []), browser?.language]), {
     persist: false,
     root,
   });
