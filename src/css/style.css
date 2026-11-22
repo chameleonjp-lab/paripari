@@ -313,7 +313,10 @@ html, body {
 .howto-judge { display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:center; }
 .judge-pop { max-width:90vw; font-size:clamp(18px,5vw,38px); text-align:center; }
 .result-stats small { overflow-wrap:anywhere; }
-#language { max-width:100%; color:inherit; background:#191924; }
+#screen-title { flex-direction:column; align-items:center; justify-content:flex-start; gap:8px; }
+.home-language { display:flex; align-items:center; align-self:flex-start; flex:none; gap:8px; max-width:100%; }
+.home-language .language-label { margin:0; }
+#language { width:auto; min-width:0; max-width:100%; min-height:44px; color:inherit; background:#191924; }
 
 /* Sharing menus remain usable in landscape; gameplay keeps its portrait guard. */
 #screen-title:not(.hidden) ~ #rotate-hint,
