@@ -125,6 +125,8 @@ function startNormalRun() {
   activeRun = createRun(playerName);
   void startRun(activeRun, callRankingRpc).catch(() => {});
   game.start("normal");
+  void import(/* @vite-ignore */ "https://chameleonjp-lab.github.io/chameleonjp_lab/play-start.js").then(module => module.recordPlayStart("paripari")).catch(() => {});
+
 }
 function startNamedGame() {
   void sound.unlock();
