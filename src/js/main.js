@@ -18,14 +18,20 @@ import { callRankingRpc, currentGameUrl, shareOrCopy } from "./platform.js";
 const $ = (id) => document.getElementById(id);
 
 let playCounter;
+let playCounterAttempts = 0;
 function loadPlayCounter() {
-  return playCounter ??= import(/* @vite-ignore */ "https://chameleonjp-lab.github.io/chameleonjp_lab/play-start.js").catch((error) => {
+  if (playCounter) return playCounter;
+  const attempt = playCounterAttempts;
+  const url = "https://chameleonjp-lab.github.io/chameleonjp_lab/play-start.js"
+    + (attempt ? "?paripari-reopen=" + attempt : "");
+  return playCounter = import(/* @vite-ignore */ url).catch((error) => {
     playCounter = undefined;
+    playCounterAttempts = Math.min(attempt + 1, 3);
     throw error;
   });
 }
 function restorePendingPlayStarts() {
-  if (playCounter || location.origin !== "https://chameleonjp-lab.github.io") return;
+  if (playCounter || navigator.onLine === false || location.origin !== "https://chameleonjp-lab.github.io") return;
   try {
     const hasPending = localStorage.getItem("chameleonjp-lab:play-start-batch-used:v2") === "1"
       || Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index)).some((key) =>
