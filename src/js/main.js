@@ -1,3 +1,4 @@
+import { prepareResultImage, clearResultImage, shareResultImage } from "./result-image.js";
 import { validSnapshot, saveResult } from './result.js';
 import { initLanguage, t, formatNumber, setMessage } from "./i18n.js";
 import { queueResult, readOutbox } from "./outbox.js";
@@ -78,6 +79,7 @@ lockGestures();
 
 // ---------- 画面遷移ヘルパ ----------
 function gotoTitle() {
+  clearResultImage();
   sound.stop();
   if (countdownTimer) {
     clearInterval(countdownTimer);
@@ -93,6 +95,7 @@ function gotoTitle() {
 }
 
 function startCountdown(onDone) {
+  clearResultImage();
   ui.hideAllScreens();
   ui.setPlayUIVisible(false);
   ui.showScreen("ready");
@@ -226,6 +229,7 @@ function renderResultPlatform(data) {
     { name: resultRun?.name ?? "" },
   );
   $("result-share-text").value = text;
+  prepareResultImage(data, text, currentGameUrl());
   setMessage($("result-share-status"), null);
   rankingDisplay = "loading";
   renderRanking();
@@ -256,12 +260,12 @@ $("btn-home-share").addEventListener("click", () =>
   }),
 );
 $("btn-result-share").addEventListener("click", () =>
-  shareOrCopy({
+  shareResultImage(() => shareOrCopy({
     text: $("result-share-text").value,
     title: t("currentResult"),
     statusElement: $("result-share-status"),
     textElement: $("result-share-text"),
-  }),
+  })),
 );
 $("btn-settings").addEventListener("click", () => {
   ui.reflectSettings(settings);
@@ -443,6 +447,7 @@ document.addEventListener("paripari:language", () => {
     const showingResult = !$("screen-result").classList.contains("hidden");
     if (showingResult) ui.showResult(pendingResult);
     $("result-share-text").value = shareTextForResult(pendingResult);
+    if (showingResult) prepareResultImage(pendingResult, $("result-share-text").value, currentGameUrl());
   }
   if (!$("home-share-text").hidden)
     $("home-share-text").value = shareTextForHome();

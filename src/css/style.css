@@ -321,3 +321,8 @@ html, body {
 /* Sharing menus remain usable in landscape; gameplay keeps its portrait guard. */
 #screen-title:not(.hidden) ~ #rotate-hint,
 #screen-result:not(.hidden) ~ #rotate-hint { display: none; }
+
+#result-png-panel { margin: 8px 0; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg1); }
+#result-png-panel summary { display: list-item; cursor: pointer; min-height: 36px; padding: 8px; }
+#result-png-panel a { color: var(--cyan); margin: 4px 8px; display: inline-block; }
+#result-png-panel[hidden], #result-png-panel a[hidden] { display: none; }
