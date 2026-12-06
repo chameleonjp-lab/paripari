@@ -17,6 +17,37 @@ import { callRankingRpc, currentGameUrl, shareOrCopy } from "./platform.js";
 
 const $ = (id) => document.getElementById(id);
 
+let playCounter;
+let playCounterAttempts = 0;
+function loadPlayCounter() {
+  if (playCounter) return playCounter;
+  const attempt = playCounterAttempts;
+  const url = "https://chameleonjp-lab.github.io/chameleonjp_lab/play-start.js"
+    + (attempt ? "?paripari-reopen=" + attempt : "");
+  return playCounter = import(/* @vite-ignore */ url).catch((error) => {
+    playCounter = undefined;
+    playCounterAttempts = Math.min(attempt + 1, 3);
+    throw error;
+  });
+}
+function restorePendingPlayStarts() {
+  if (playCounter || navigator.onLine === false || location.origin !== "https://chameleonjp-lab.github.io") return;
+  try {
+    const hasPending = localStorage.getItem("chameleonjp-lab:play-start-batch-used:v2") === "1"
+      || Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index)).some((key) =>
+        key?.startsWith("chameleonjp-lab:play-start:v1:")
+        || key?.startsWith("chameleonjp-lab:play-start-retained:v2:")
+        || key?.startsWith("chameleonjp-lab:play-start-batch-ingress:v2:"));
+    if (hasPending) void loadPlayCounter().catch(() => {});
+  } catch (_) { /* Local storage may be unavailable. Starting a game still works. */ }
+}
+restorePendingPlayStarts();
+window.addEventListener("online", restorePendingPlayStarts);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") restorePendingPlayStarts();
+});
+
+
 initLanguage();
 const canvas = $("game-canvas");
 const renderer = new Renderer(canvas);
@@ -128,7 +159,7 @@ function startNormalRun() {
   activeRun = createRun(playerName);
   void startRun(activeRun, callRankingRpc).catch(() => {});
   game.start("normal");
-  void import(/* @vite-ignore */ "https://chameleonjp-lab.github.io/chameleonjp_lab/play-start.js").then(module => module.recordPlayStart("paripari")).catch(() => {});
+  void loadPlayCounter().then(module => module.recordPlayStart("paripari")).catch(() => {});
 
 }
 function startNamedGame() {
