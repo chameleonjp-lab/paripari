@@ -156,6 +156,12 @@
         <textarea id="result-share-text" class="result-share-text" readonly aria-label="結果のシェア文" data-i18n-aria-label="resultShare"></textarea>
         <a class="btn" href="https://chameleonjp-lab.github.io/chameleonjp_lab/ranking.html?game=paripari" target="_blank" rel="noopener" data-i18n="ranking">ランキング</a>
         <button id="btn-result-share" class="btn" data-i18n="shareX">Xでシェア</button>
+        <details id="result-png-panel" hidden>
+          <summary></summary>
+          <p id="result-png-status" role="status"></p>
+          <a id="result-png-save" download="paripari-result.png" hidden></a>
+          <a id="result-png-post" target="_blank" rel="noopener noreferrer"></a>
+        </details>
         <p id="result-share-status" class="platform-status" role="status" aria-live="polite"></p>
         <section class="ranking-box" aria-labelledby="result-ranking-title">
           <h3 id="result-ranking-title" data-i18n="top30">スコアランキング TOP30</h3>
