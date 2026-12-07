@@ -15,6 +15,14 @@ const seedFixture=`export async function seed(name,store,rows){
  const done=new Promise((r,j)=>{tx.oncomplete=r;tx.onabort=()=>j(tx.error);});
  for(const row of rows)tx.objectStore(store).put(row);
  await done;db.close();
+}
+export async function readRows(name,store){
+ const q=indexedDB.open(name);
+ const db=await new Promise((r,j)=>{q.onsuccess=()=>r(q.result);q.onerror=()=>j(q.error);});
+ try{
+  const request=db.transaction(store,'readonly').objectStore(store).getAll();
+  return await new Promise((r,j)=>{request.onsuccess=()=>r(request.result);request.onerror=()=>j(request.error);});
+ }finally{db.close();}
 }`;
 const browsers=[process.env.PW_BROWSER||'chromium'];
 for(const name of browsers){
@@ -64,7 +72,12 @@ for(const name of browsers){
     await page.goto(origin+'/home');await page.waitForFunction(()=>window.homeReady);
     if(c.offline){
       assert.equal(loads,0,c.name);
-      await page.evaluate(()=>{window.fixtureOnline=true;window.dispatchEvent(new Event('online'));});
+      await page.evaluate(()=>{
+        window.fixtureOnline=true;
+        window.dispatchEvent(new Event('online'));
+        document.dispatchEvent(new Event('visibilitychange'));
+        window.dispatchEvent(new Event('online'));
+      });
     }
     // Await the same local probe's completion; queued lifecycle events cannot
     // create a second import. There is no fixed delay for positive cases.
@@ -77,6 +90,14 @@ for(const name of browsers){
     assert.equal(loads,c.expected,c.name);
     assert.equal(probe,false,c.name);
     assert.deepEqual(unexpected,[]);
+    const persisted=await page.evaluate(async ([c,journal,outbox])=>{
+      const {readRows}=await import('/seed.mjs');
+      const log=c.j?await readRows(journal,'receipts'):null;
+      const buckets=c.b?await readRows(outbox,'buckets'):null;
+      return {log,buckets};
+    },[c,journal,outbox]);
+    assert.deepEqual(persisted.log,c.j?.slice().sort((a,b)=>a.id < b.id ? -1 : 1)??null,c.name);
+    assert.deepEqual(persisted.buckets,c.b?.slice().sort((a,b)=>a.key < b.key ? -1 : 1)??null,c.name);
     if(!c.j&&!c.b&&name==='chromium')assert.deepEqual(await page.evaluate(()=>indexedDB.databases()),[],'empty probe must not create a DB');
    }finally{await context.close();}
   }
