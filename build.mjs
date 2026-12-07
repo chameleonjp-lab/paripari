@@ -10,7 +10,7 @@ const r = (p) => resolve(root, p);
 // 依存順（require は遅延評価なので順不同でも動くが、可読性のため整列）
 const MODULES = [
   'locales/ja', 'locales/en', 'locales/es', 'locales/pt-BR', 'locales/zh-Hans', 'locales/fr', 'locales/de', 'locales/ko', 'locales/ru', 'locales/it', 'locales/zh-Hant', 'locales/id', 'locales/tr', 'locales/vi', 'locales/th', 'i18n', 'config', 'judge', 'scoring', 'storage', 'haptics', 'platform', 'outbox', 'result', 'ranking', 'sound',
-  'particles', 'input', 'enemy', 'renderer', 'ui', 'game', 'result-image', 'main',
+  'particles', 'input', 'enemy', 'renderer', 'ui', 'game', 'result-image', 'play-start-recovery', 'main',
 ];
 
 function transform(name, src) {

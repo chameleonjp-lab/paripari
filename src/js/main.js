@@ -15,6 +15,8 @@ import * as ui from "./ui.js";
 import * as storage from "./storage.js";
 import { callRankingRpc, currentGameUrl, shareOrCopy } from "./platform.js";
 
+import { hasPendingPlayStartJournal } from "./play-start-recovery.js";
+
 const $ = (id) => document.getElementById(id);
 
 let playCounter;
@@ -30,6 +32,7 @@ function loadPlayCounter() {
     throw error;
   });
 }
+let pendingStartProbe;
 function restorePendingPlayStarts() {
   if (playCounter || navigator.onLine === false || location.origin !== "https://chameleonjp-lab.github.io") return;
   try {
@@ -38,8 +41,12 @@ function restorePendingPlayStarts() {
         key?.startsWith("chameleonjp-lab:play-start:v1:")
         || key?.startsWith("chameleonjp-lab:play-start-retained:v2:")
         || key?.startsWith("chameleonjp-lab:play-start-batch-ingress:v2:"));
-    if (hasPending) void loadPlayCounter().catch(() => {});
-  } catch (_) { /* Local storage may be unavailable. Starting a game still works. */ }
+    if (hasPending) { void loadPlayCounter().catch(() => {}); return; }
+  } catch (_) { /* The durable journal may still be readable. */ }
+  pendingStartProbe ??= hasPendingPlayStartJournal()
+    .then(hasPending => {
+      if (hasPending && !playCounter && navigator.onLine !== false) return loadPlayCounter();
+    }).catch(() => {}).finally(() => { pendingStartProbe=undefined; });
 }
 restorePendingPlayStarts();
 window.addEventListener("online", restorePendingPlayStarts);
