@@ -36,6 +36,7 @@ for(const name of browsers){
   const marker={id:'batch-used',used:true};
   const scenarios=[
    {name:'healthy empty', expected:0},
+   {name:'same-origin non-game page never starts or probes a game queue',preview:true,expected:0},
    {name:'denied empty', denied:true,expected:0},
    {name:'denied with pending legacy receipt', denied:true,j:[{...valid,batch:false}],expected:1},
    {name:'denied with pending batch receipt', denied:true,j:[valid],expected:1},
@@ -57,7 +58,7 @@ for(const name of browsers){
       if(u.pathname==='/seed.mjs')return route.fulfill({contentType:'text/javascript',body:seedFixture});
       if(u.pathname==='/play-start-recovery.js')return route.fulfill({contentType:'text/javascript',body:recovery});
       if(u.pathname==='/play-start-handoff.js')return route.fulfill({contentType:'text/javascript',body:handoff});
-      if(u.pathname==='/paripari/')return route.fulfill({contentType:'text/html',body:'<script type="module">import {createPlayStartHandoff} from "/play-start-handoff.js";'+wiring+'\nwindow.homeReady=true;</script>'});
+      if(u.pathname==='/paripari/'||u.pathname==='/preview/')return route.fulfill({contentType:'text/html',body:'<script type="module">import {createPlayStartHandoff} from "/play-start-handoff.js";'+wiring+'\nwindow.homeReady=true;window.tryCount=()=>playCounter.record();</script>'});
       if(u.pathname==='/chameleonjp_lab/play-start.js'){loads++;return route.fulfill({contentType:'text/javascript',body:'export function recordPlayStart(){ window.unexpectedStart=true; }'});}
       unexpected.push(u.pathname);return route.abort();
     });
@@ -73,7 +74,8 @@ for(const name of browsers){
       if(c.j)await seed(journal,'receipts',c.j);
       if(c.b)await seed(outbox,'buckets',c.b);
     },[c,journal,outbox]);
-    await page.goto(origin+'/paripari/');await page.waitForFunction(()=>window.homeReady);
+    await page.goto(origin+(c.preview?'/preview/':'/paripari/'));await page.waitForFunction(()=>window.homeReady);
+    if(c.preview)await page.evaluate(()=>window.tryCount());
     if(c.offline){
       assert.equal(loads,0,c.name);
       await page.evaluate(()=>{
