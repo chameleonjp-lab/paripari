@@ -10,7 +10,7 @@ const modernId='93f1e99b-1546-4a6f-8870-001123456790';
 const root=fileURLToPath(new URL('..',import.meta.url));
 const dbName='chameleonjp-lab:pre-client-start-backup:v1:paripari';
 async function main(){
- const engine=process.env.BROWSER_ENGINE==='webkit'?webkit:chromium;
+ const engine=(process.env.PW_BROWSER||process.env.BROWSER_ENGINE)==='webkit'?webkit:chromium;
  const browser=await (engine===webkit?webkit.launch():chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']}));
  const context=await browser.newContext({serviceWorkers:'block'});
  const unexpected=[];
@@ -204,6 +204,9 @@ async function main(){
   await tab.evaluate(({prefix,held,begin})=>{
    localStorage.setItem(prefix+held,JSON.stringify({startedAt:begin,legacyAttempted:true}));
   },{prefix,held,begin});
+  await a.waitForFunction(({prefix,held,begin})=>
+   localStorage.getItem(prefix+held)===JSON.stringify({startedAt:begin,legacyAttempted:true}),
+   {prefix,held,begin},{polling:50,timeout:5000});
   await a.evaluate(async()=>{finishAck(true);await handoff.flush();});
   const changed=await tab.evaluate(({prefix,held})=>JSON.parse(localStorage.getItem(prefix+held)),{prefix,held});
   assert.deepEqual(changed,{startedAt:begin,legacyAttempted:true});
