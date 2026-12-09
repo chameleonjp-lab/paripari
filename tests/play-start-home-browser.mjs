@@ -5,8 +5,11 @@ const origin='https://chameleonjp-lab.github.io';
 const journal='chameleonjp-lab-play-start-fallback-v1',outbox='chameleonjp-lab-play-start-batch-v2';
 const main=await readFile(new URL('../src/js/main.js',import.meta.url),'utf8');
 const recovery=await readFile(new URL('../src/js/play-start-recovery.js',import.meta.url),'utf8');
-const wiring=main.slice(main.indexOf('let playCounter;'),main.indexOf('\n\ninitLanguage();'));
-assert(wiring.includes('restorePendingPlayStarts();')&&wiring.includes('visibilitychange'),'real home integration must still exist');
+const handoff=await readFile(new URL('../src/js/play-start-handoff.js',import.meta.url),'utf8');
+const wiring=main.slice(main.indexOf('const playCounter ='),main.indexOf('\n\ninitLanguage();'));
+const startPath=main.slice(main.indexOf('function startNormalRun()'),main.indexOf('function startNamedGame()'));
+assert(wiring.includes('createPlayStartHandoff(window)'), 'real home integration must install the counter');
+assert(startPath.includes('game.start("normal")')&&startPath.includes('playCounter.record()'),'actual normal play records after starting');
 const seedFixture=`export async function seed(name,store,rows){
  const q=indexedDB.open(name,1);
  q.onupgradeneeded=()=>q.result.createObjectStore(store,{keyPath:store==='receipts'?'id':'key'});
@@ -53,7 +56,8 @@ for(const name of browsers){
       if(u.pathname==='/seed')return route.fulfill({contentType:'text/html',body:'<main>seed fixture</main>'});
       if(u.pathname==='/seed.mjs')return route.fulfill({contentType:'text/javascript',body:seedFixture});
       if(u.pathname==='/play-start-recovery.js')return route.fulfill({contentType:'text/javascript',body:recovery});
-      if(u.pathname==='/home')return route.fulfill({contentType:'text/html',body:'<script type="module">import {hasPendingPlayStartJournal} from "/play-start-recovery.js";'+wiring+'\nwindow.homeReady=true;</script>'});
+      if(u.pathname==='/play-start-handoff.js')return route.fulfill({contentType:'text/javascript',body:handoff});
+      if(u.pathname==='/paripari/')return route.fulfill({contentType:'text/html',body:'<script type="module">import {createPlayStartHandoff} from "/play-start-handoff.js";'+wiring+'\nwindow.homeReady=true;</script>'});
       if(u.pathname==='/chameleonjp_lab/play-start.js'){loads++;return route.fulfill({contentType:'text/javascript',body:'export function recordPlayStart(){ window.unexpectedStart=true; }'});}
       unexpected.push(u.pathname);return route.abort();
     });
@@ -69,7 +73,7 @@ for(const name of browsers){
       if(c.j)await seed(journal,'receipts',c.j);
       if(c.b)await seed(outbox,'buckets',c.b);
     },[c,journal,outbox]);
-    await page.goto(origin+'/home');await page.waitForFunction(()=>window.homeReady);
+    await page.goto(origin+'/paripari/');await page.waitForFunction(()=>window.homeReady);
     if(c.offline){
       assert.equal(loads,0,c.name);
       await page.evaluate(()=>{
