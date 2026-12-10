@@ -28,7 +28,10 @@ async function main(){
    function createRun(name){return {name,startId:window.rankedStartId};}
    function startRun(run){window.rankingStarts.push({name:run.name,startId:run.startId});return Promise.resolve({});}
    function callRankingRpc(){throw Error('fixture must not contact ranking');}
-   const game={start(mode){window.gameStarts.push(mode);}};
+   const game={start(mode){
+     if(window.failInitialization)throw Error('isolated renderer initialization failure');
+     window.gameStarts.push(mode);
+   }};
    window.rankingStarts=[]; window.gameStarts=[];
    const loadPlayCounter=async()=>{if(!navigator.onLine)throw Error('no network'); return {recordPlayStart(){}};};
    const playCounter=window.handoff=createPlayStartHandoff({
@@ -62,6 +65,7 @@ async function main(){
    ${start}
    window.startActualNormalPlay=startNormalRun;
    </script>`;
+  await context.routeWebSocket('**/*', ws=>ws.close());
   await context.route('**/*',route=>{
    const u=new URL(route.request().url());
    if(u.origin===origin){
@@ -86,6 +90,20 @@ async function main(){
   const empty=await open('denied');
   assert.deepEqual(await empty.evaluate(()=>({calls,loads})),{calls:[],loads:0});
   await empty.close();
+
+  const failed=await open('denied');
+  const failure=await failed.evaluate(async id=>{
+   window.rankedStartId=id;
+   window.failInitialization=true;
+   let error;
+   try { window.startActualNormalPlay(); } catch (err) { error=err.message; }
+   await handoff.flush();
+   return {error,rankingStarts,gameStarts,calls,loads};
+  },rankedStartId);
+  assert.deepEqual(failure,{error:'isolated renderer initialization failure',rankingStarts:[],gameStarts:[],calls:[],loads:0},
+   'a failed start may not write either the ranking or the common ledger');
+  console.log("Failed normal initialization: zero ranking starts and zero common starts.");
+  await failed.close();
 
   const first=await open('denied&offline');
   await first.evaluate(async({id,rankedStartId})=>{
