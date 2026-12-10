@@ -129,12 +129,13 @@ function beginPractice() {
   startNamedGame();
 }
 function startNormalRun() {
-  activeRun = createRun(playerName);
-  void startRun(activeRun, callRankingRpc).catch(() => {});
+  const run = createRun(playerName);
+  activeRun = run;
+  void startRun(run, callRankingRpc).catch(() => {});
   game.start("normal");
-  // Use the pre-issued start ID, not the server's result/play token.
+  // Use this start's pre-issued ID, not the server's result/play token.
   // Separate receivers can reconcile this physical start without guessing.
-  playCounter.record(activeRun.startId);
+  playCounter.record(run.startId);
 }
 function startNamedGame() {
   void sound.unlock();
