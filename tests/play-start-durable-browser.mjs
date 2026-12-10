@@ -6,6 +6,7 @@ import {chromium,webkit} from 'playwright';
 const origin='https://chameleonjp-lab.github.io';
 const begin=Date.parse('2026-12-06T14:59:59Z');
 const id='93f1e99b-1546-4a6f-8870-001123456789';
+const rankedStartId='a18a1d7d-e292-4618-a8ed-51b8ef535a5c';
 const modernId='93f1e99b-1546-4a6f-8870-001123456790';
 const root=fileURLToPath(new URL('..',import.meta.url));
 const dbName='chameleonjp-lab:pre-client-start-backup:v1:paripari';
@@ -24,8 +25,8 @@ async function main(){
    import {createPlayStartHandoff} from "/play-start-handoff.js";
    window.calls=[];window.confirmed=[];window.loads=0;window.events={timers:0};
    let activeRun,playerName='fixture named player';
-   function createRun(name){return {name};}
-   function startRun(run){window.rankingStarts.push(run.name);return Promise.resolve({});}
+   function createRun(name){return {name,startId:window.rankedStartId};}
+   function startRun(run){window.rankingStarts.push({name:run.name,startId:run.startId});return Promise.resolve({});}
    function callRankingRpc(){throw Error('fixture must not contact ranking');}
    const game={start(mode){window.gameStarts.push(mode);}};
    window.rankingStarts=[]; window.gameStarts=[];
@@ -87,16 +88,26 @@ async function main(){
   await empty.close();
 
   const first=await open('denied&offline');
-  await first.evaluate(async(id)=>{
+  await first.evaluate(async({id,rankedStartId})=>{
    Object.defineProperty(crypto,'randomUUID',{configurable:true,value:()=>id});
+   window.rankedStartId=rankedStartId;
    window.startActualNormalPlay();
    await handoff.flush();
-  },id);
-  assert.deepEqual(await first.evaluate(()=>({rankingStarts,gameStarts})),{rankingStarts:['fixture named player'],gameStarts:['normal']});
+  },{id,rankedStartId});
+  assert.deepEqual(await first.evaluate(()=>({rankingStarts,gameStarts})),{rankingStarts:[{name:'fixture named player',startId:rankedStartId}],gameStarts:['normal']});
   assert.deepEqual(await first.evaluate(()=>({calls,loads})),{calls:[],loads:0});
   await first.close();
 
   const resumed=await open('denied&later');
+  const storedKeys=await resumed.evaluate(async name=>{
+    const request=indexedDB.open(name);
+    const db=await new Promise((resolve,reject)=>{request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);});
+    try {
+      const all=db.transaction('receipts').objectStore('receipts').getAllKeys();
+      return await new Promise((resolve,reject)=>{all.onsuccess=()=>resolve(all.result);all.onerror=()=>reject(all.error);});
+    } finally {db.close();}
+  },dbName);
+  assert.deepEqual(storedKeys,[rankedStartId],'ranked and shared records must name the same physical play');
   const stored=page=>page.evaluate(async name=>{
    const req=indexedDB.open(name);
    const db=await new Promise((r,j)=>{req.onsuccess=()=>r(req.result);req.onerror=()=>j(req.error);});
@@ -112,7 +123,7 @@ async function main(){
      window.dispatchEvent(new Event('online'));
      await handoff.flush();
   });
-  const receipt={slug:'paripari',options:{id,mode:'default',startedAt:begin}};
+  const receipt={slug:'paripari',options:{id:rankedStartId,mode:'default',startedAt:begin}};
   assert.deepEqual(await resumed.evaluate(()=>({calls,confirmed})),{calls:[receipt],confirmed:[]});
   assert.equal((await stored(resumed)).length,1,'no durable acknowledgment means backup stays');
   await resumed.evaluate(async()=>{

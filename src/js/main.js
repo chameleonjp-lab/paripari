@@ -132,8 +132,9 @@ function startNormalRun() {
   activeRun = createRun(playerName);
   void startRun(activeRun, callRankingRpc).catch(() => {});
   game.start("normal");
-  playCounter.record();
-
+  // Use the pre-issued start ID, not the server's result/play token.
+  // Separate receivers can reconcile this physical start without guessing.
+  playCounter.record(activeRun.startId);
 }
 function startNamedGame() {
   void sound.unlock();
