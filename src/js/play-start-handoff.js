@@ -79,13 +79,13 @@ function createPlayStartBackup(host) {
 
 const slug = "paripari";
 const keyPrefix = "paripari:play-start-handoff:v1:";
-const sharedURL = "https://chameleonjp-lab.github.io/chameleonjp_lab/play-start.js";
-const official = "https://chameleonjp-lab.github.io/paripari/";
+const sharedURL = (globalThis.location?.origin === "https://chameleonjp.com" ? "https://chameleonjp.com/chameleonjp_lab/play-start.js" : "https://chameleonjp-lab.github.io/chameleonjp_lab/play-start.js");
+const officialPath = "/paripari/";
 const pattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export function createPlayStartHandoff(win, {
   enabled = typeof win?.location?.pathname === "string" &&
-    win.location.origin + win.location.pathname.replace(/index\.html$/, "") === official,
+    (win.location.origin === "https://chameleonjp-lab.github.io" || win.location.origin === "https://chameleonjp.com") && win.location.pathname.replace(/index\.html$/, "") === officialPath,
   now = Date.now,
   load = attempt => import(/* @vite-ignore */ sharedURL + "?handoff=paripari-v1-" + attempt),
 } = {}) {
