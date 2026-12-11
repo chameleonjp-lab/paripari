@@ -9,7 +9,9 @@ const handoff=await readFile(new URL('../src/js/play-start-handoff.js',import.me
 const wiring=main.slice(main.indexOf('const playCounter ='),main.indexOf('\n\ninitLanguage();'));
 const startPath=main.slice(main.indexOf('function startNormalRun()'),main.indexOf('function startNamedGame()'));
 assert(wiring.includes('createPlayStartHandoff(window)'), 'real home integration must install the counter');
-assert(startPath.includes('game.start("normal")')&&startPath.includes('playCounter.record()'),'actual normal play records after starting');
+const gameStart=startPath.indexOf('game.start("normal")');
+assert(gameStart>=0 && startPath.indexOf('playCounter.record(run.startId)')>gameStart,
+  'actual normal play records the same start ID after starting');
 const seedFixture=`export async function seed(name,store,rows){
  const q=indexedDB.open(name,1);
  q.onupgradeneeded=()=>q.result.createObjectStore(store,{keyPath:store==='receipts'?'id':'key'});

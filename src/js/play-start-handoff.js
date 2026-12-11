@@ -58,6 +58,12 @@ function createPlayStartBackup(host) {
         };
       }).then(rows=>rows??[]);
     },
+    get(id){
+      return run('readonly',false,(store,result)=>{
+        const request=store.get(id);
+        request.onsuccess=()=>result(request.result);
+      });
+    },
     removeIfEqual(id,raw){
       return run('readwrite',false,store=>{
         const old=store.get(id);
@@ -276,6 +282,22 @@ export function createPlayStartHandoff(win, {
               memory.delete(id);return;
             }
           }catch{conflicts.add(id);report("invalid_start_retained");return;}
+          if(backed.has(id)){
+            // Another tab may have durably transferred this entry while
+            // this tab was loading the shared module. Check inside the lock.
+            const cached=backed.get(id);
+            const current=await backup.get(id);
+            if(current===undefined){
+              backed.delete(id);
+              if(typeof snapshot!=="string"){
+                memory.delete(id);
+                createdHere.delete(id);
+                return;
+              }
+            }else if(current!==cached){
+              conflicts.add(id);report("start_backup_identity_conflict");return;
+            }
+          }
           const receipt = memory.get(id);
           if (!receipt) return;
           const request = {id,mode:"default",startedAt:receipt.startedAt};
