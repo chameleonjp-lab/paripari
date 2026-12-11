@@ -6,11 +6,15 @@ const name = 'chameleonjp-lab:pre-client-start-backup:v1:paripari';
 const storeName = 'receipts';
 
 function createPlayStartBackup(host) {
-  let factory;
-  try { factory=host.indexedDB; } catch { return undefined; }
-  if(!factory)return undefined;
   function open(create){
     return new Promise((resolve,reject)=>{
+      // Browser storage can become readable again within the same tab.
+      const factory=host.indexedDB;
+      if(!factory){
+        if(create)reject(Error('start backup unavailable'));
+        else resolve(null);
+        return;
+      }
       const request=factory.open(name);
       let missing=false,blocked=false;
       request.onupgradeneeded=()=>{
@@ -94,6 +98,7 @@ export function createPlayStartHandoff(win, {
   const conflicts = new Set();
   const storageDeferred = new Set();
   let restoring, sharedProof = false, lastModuleCouldConfirm;
+  let scanRetryAt = 0, scanFailures = 0, scanArmedFor = 0;
   let module;
   let task;
   let timer;
@@ -161,7 +166,15 @@ export function createPlayStartHandoff(win, {
         }catch{report("invalid_start_retained");}
       }
       if(!module&&win.navigator.onLine!==false&&!needsSharedResume()) sharedProof=await hasPendingPlayStartJournal(win);
-    })().catch(()=>report("start_backup_read_failed")).finally(()=>{restoring=undefined;});
+      scanRetryAt=0;
+      scanFailures=0;
+      return true;
+    })().catch(()=>{
+      report("start_backup_read_failed");
+      scanRetryAt=now()+Math.min(900_000,15_000*2**scanFailures);
+      scanFailures=Math.min(6,scanFailures+1);
+      return false;
+    }).finally(()=>{restoring=undefined;});
     return restoring;
   }
   function canReadLocal() {
@@ -233,9 +246,26 @@ export function createPlayStartHandoff(win, {
       &&(canHandoff(id)||(backed.has(id)&&lastModuleCouldConfirm!==false))) || needsSharedResume()) && win.navigator.onLine !== false)
       timer = win.setTimeout(flush, Math.max(1000, retryAt-now()));
   }
+  function armScan() {
+    const online=win.navigator.onLine!==false;
+    if(online&&scanArmedFor===scanRetryAt)return;
+    win.clearTimeout(timer);
+    scanArmedFor=online?scanRetryAt:0;
+    if(online)timer=win.setTimeout(()=>{
+      scanArmedFor=0;
+      return flush();
+    },Math.max(1000,scanRetryAt-now()));
+  }
   function flush() {
-    if (backup&&!task) return recoverBackup().then(flushRecovered);
-    return flushRecovered();
+    if (task) return flushRecovered();
+    if (now()<scanRetryAt){armScan();return;}
+    if(scanArmedFor){win.clearTimeout(timer);scanArmedFor=0;}
+    return recoverBackup().then(complete=>{
+      // A failed scan cannot prove that a local ID has no second copy.
+      // Do not transfer until we can compare the durable receipts.
+      if(!complete){armScan();return;}
+      return flushRecovered();
+    });
   }
   function flushRecovered() {
     if (task) { followup = true; return task; }
