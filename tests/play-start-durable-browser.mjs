@@ -309,6 +309,19 @@ async function main(){
   assert.deepEqual(await repaired.evaluate(()=>confirmed),[{slug:'paripari',options:{id:partialId,mode:'default',startedAt:begin}}]);
   await repaired.close();
   console.log('PASS: failed scans wait 15/30/60 seconds; conflicting and independent receipts stay separate');
+  const liveId='93f1e99b-1546-4a6f-8870-0011234567d0';
+  const named=await open('blockFactory');
+  await named.evaluate(async id=>{
+    window.rankedStartId=id;
+    startActualNormalPlay();
+    await handoff.flush();
+  },liveId);
+  assert.deepEqual(await named.evaluate(()=>({rank:rankingStarts.map(x=>x.startId),counts:calls})),{rank:[liveId],counts:[]});
+  await named.evaluate(async()=>{window.blockFactory=false;window.clock+=15000;await window.retry();await handoff.flush();});
+  assert.deepEqual(await named.evaluate(()=>({rank:rankingStarts.map(x=>x.startId),counts:confirmed})),
+    {rank:[liveId],counts:[{slug:'paripari',options:{id:liveId,mode:'default',startedAt:begin}}]});
+  await named.close();
+  console.log('PASS '+engine.name()+': the delayed shared count retains the exact ranking start ID');
   const flakyId='93f1e99b-1546-4a6f-8870-001123456791';
   const seeded=await open('denied&offline');
   await seeded.evaluate(async id=>{handoff.record(id);await handoff.flush();},flakyId);
