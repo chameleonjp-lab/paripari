@@ -390,6 +390,24 @@ async function main(){
   const changed=await tab.evaluate(({prefix,held})=>JSON.parse(localStorage.getItem(prefix+held)),{prefix,held});
   assert.deepEqual(changed,{startedAt:begin,legacyAttempted:true});
   await a.close();await tab.close();
+  const recoveredId='93f1e99b-1546-4a6f-8870-001123456799';
+  const stranded=await open('offline&denied&blockFactory');
+  await stranded.evaluate(async id=>{
+   handoff.record(id);await handoff.flush();
+  },recoveredId);
+  await stranded.waitForFunction(()=>typeof window.retry==='function');
+  const whileOffline=await stranded.evaluate(async ({id,prefix})=>{
+   window.denied=false;window.clock+=30000;
+   await window.retry();
+   return {row:JSON.parse(localStorage.getItem(prefix+id)),loads};
+  },{id:recoveredId,prefix});
+  assert.deepEqual(whileOffline,{row:{startedAt:begin,legacyAttempted:false},loads:0},
+   'a recoverable storage outage cannot strand the original start in RAM');
+  await stranded.close();
+  const reopened=await open('offline&later');
+  assert.deepEqual(await reopened.evaluate(({id,prefix})=>JSON.parse(localStorage.getItem(prefix+id)),
+   {id:recoveredId,prefix}),{startedAt:begin,legacyAttempted:false});
+  await reopened.close();
   assert.deepEqual(unexpected,[]);
   console.log('PASS '+(engine===webkit?'WebKit':'Chromium')+': original play receipt survives offline/denied tab close, sends once after durable handoff is possible, no external traffic.');
  }finally{await browser.close();}
