@@ -408,6 +408,42 @@ async function main(){
   assert.deepEqual(await reopened.evaluate(({id,prefix})=>JSON.parse(localStorage.getItem(prefix+id)),
    {id:recoveredId,prefix}),{startedAt:begin,legacyAttempted:false});
   await reopened.close();
+  // Restoration through either store is sufficient; a valid or undecodable
+  // same-key record installed by another tab must not be replaced.
+  const backupOnlyId='93f1e99b-1546-4a6f-8870-001123456798';
+  const backupOnly=await open('offline&denied&blockFactory');
+  await backupOnly.evaluate(async id=>{handoff.record(id);await handoff.flush();},backupOnlyId);
+  await backupOnly.waitForFunction(()=>typeof window.retry==='function');
+  await backupOnly.evaluate(async()=>{window.blockFactory=false;window.clock+=30000;await window.retry();});
+  const backupMatch=await backupOnly.waitForFunction(async ({dbName,id})=>{
+   const req=indexedDB.open(dbName);
+   const db=await new Promise((resolve,reject)=>{req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});
+   try {
+    if(!db.objectStoreNames.contains('receipts')) return false;
+    const q=db.transaction('receipts').objectStore('receipts').get(id);
+    return await new Promise((resolve,reject)=>{q.onsuccess=()=>resolve(q.result ? JSON.parse(q.result) : false);q.onerror=()=>reject(q.error);});
+   } finally {db.close();}
+  },{dbName,id:backupOnlyId},{timeout:5000,polling:50});
+  assert.equal(await backupOnly.evaluate(()=>loads),0);
+  assert.deepEqual(await backupMatch.jsonValue(),{startedAt:begin,legacyAttempted:false});
+  await backupOnly.close();
+  for(const [id,prior] of [
+    ['93f1e99b-1546-4a6f-8870-001123456797',JSON.stringify({startedAt:begin-60_000,legacyAttempted:true})],
+    ['93f1e99b-1546-4a6f-8870-001123456796','{broken receipt'],
+  ]){
+   const concurrent=await open('offline&denied&blockFactory');
+   await concurrent.evaluate(async id=>{handoff.record(id);await handoff.flush();},id);
+   await concurrent.waitForFunction(()=>typeof window.retry==='function');
+   const row=await concurrent.evaluate(async ({id,prior,prefix})=>{
+    window.denied=false;
+    localStorage.setItem(prefix+id,prior);
+    window.clock+=30_000;
+    await window.retry();
+    return localStorage.getItem(prefix+id);
+   },{id,prior,prefix});
+   assert.equal(row,prior,'storage recovery must preserve the exact existing receipt');
+   await concurrent.close();
+  }
   assert.deepEqual(unexpected,[]);
   console.log('PASS '+(engine===webkit?'WebKit':'Chromium')+': original play receipt survives offline/denied tab close, sends once after durable handoff is possible, no external traffic.');
  }finally{await browser.close();}
