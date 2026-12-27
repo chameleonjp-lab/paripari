@@ -69,5 +69,5 @@ html = html
 
 mkdirSync(r('dist'), { recursive: true });
 writeFileSync(r('dist/paripari.html'), html);
-console.log('built dist/paripari.html (' + Math.round(html.length / 1024) + ' KB)');
+console.log('built dist/paripari.html (' + Math.round(Buffer.byteLength(html, 'utf8') / 1024) + ' KB)');
 
